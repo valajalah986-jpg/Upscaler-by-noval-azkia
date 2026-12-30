@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HD &amp; 4K Photo Upscaler — by Noval Azkia</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #172033 0%, #0b0f17 55%, #06080d 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+
+    /* Styling Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #334155;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Animasi spinner loading */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* Animasi Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    /* Garis pembatas Before/After */
+    .ba-handle {
+      touch-action: none;
+    }
+
+    /* Kanvas zoom & pan */
+    #viewport {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 md:p-6">
+  <div class="w-full max-w-6xl mx-auto flex flex-col gap-4 sm:gap-5">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-slate-700/70 rounded-2xl px-4 py-3.5 sm:px-6 shadow-xl backdrop-blur-md">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <!-- Ikon Sparkle / HD -->
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">HD &amp; 4K Photo Upscaler</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-sky-500/15 border border-sky-500/35 text-sky-300">
+              by Noval Azkia
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-400">Tingkatkan resolusi, ketajaman, dan detail foto langsung di browser</p>
+        </div>
+      </div>
+
+      <div id="resBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-300">
+        <span>Belum ada foto</span>
+      </div>
+    </header>
+
+    <!-- Layout Utama: Panel Kontrol (kiri) + Viewer (kanan) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+
+      <!-- Panel Kontrol Kiri -->
+      <aside class="lg:col-span-4 flex flex-col gap-4">
+
+        <!-- 1. Upload / Drag & Drop -->
+        <section class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-4 shadow-lg backdrop-blur-md">
+          <h2 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">1</span>
+            Pilih Foto dari Galeri
+          </h2>
+
+          <div
+            id="dropZone"
+            class="border-2 border-dashed border-slate-600/80 hover:border-sky-500 rounded-xl p-5 text-center cursor-pointer transition bg-slate-950/50"
+            onclick="document.getElementById('fileInput').click()"
+          >
+            <input id="fileInput" type="file" accept="image/*" class="hidden" />
+            <div class="w-11 h-11 mx-auto mb-2.5 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center">
+              <svg class="w-6 h-6 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-200">Klik untuk pilih foto</p>
+            <p class="text-[11px] text-slate-400 mt-1">atau tarik &amp; lepas (Drag &amp; Drop) JPG, PNG, WebP</p>
+          </div>
+
+          <div id="fileMeta" class="hidden mt-3 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700/70 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+            <span id="fileName" class="truncate font-medium"></span>
+            <button onclick="resetAll()" class="text-rose-400 hover:text-rose-300 font-semibold shrink-0">Ganti</button>
+          </div>
+        </section>
+
+        <!-- 2. Skala Upscaling & Preset -->
+        <section class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-4 shadow-lg backdrop-blur-md flex flex-col gap-4">
+          <div>
+            <h2 class="text-sm font-bold text-white mb-2.5 flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">2</span>
+              Skala Resolusi Upscaling
+            </h2>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-scale="2x" onclick="selectScale('2x')" class="scale-btn px-2 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition">
+                2x HD
+              </button>
+              <button data-scale="4x" onclick="selectScale('4x')" class="scale-btn px-2 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition">
+                4x Ultra HD
+              </button>
+              <button data-scale="4k" onclick="selectScale('4k')" class="scale-btn px-2 py-2.5 rounded-xl text-xs font-semibold bg-sky-500 border border-sky-400 text-slate-950 shadow-sm transition">
+                Target 4K
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1.5">
+              Target 4K mengatur sisi terpanjang menjadi <strong class="text-slate-200">3840px</strong> (dibatasi aman agar browser HP tidak crash).
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Preset Peningkatan</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-preset="realistic" onclick="applyPreset('realistic')" class="preset-btn px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-sky-500 border border-sky-400 text-slate-950 transition">
+                Realistic Detail
+              </button>
+              <button data-preset="portrait" onclick="applyPreset('portrait')" class="preset-btn px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition">
+                Portrait Halus
+              </button>
+              <button data-preset="sharp" onclick="applyPreset('sharp')" class="preset-btn px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition">
+                Tajam Maksimal
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Slider Manual -->
+        <section class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-4 shadow-lg backdrop-blur-md flex flex-col gap-3">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-bold">3</span>
+            Pengaturan Manual Detail
+          </h2>
+
+          <div class="space-y-3">
+            <!-- Ketajaman (Unsharp Mask) -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Ketajaman (Unsharp Mask)</span>
+                <span id="valSharpen" class="text-sky-400 font-semibold">45%</span>
+              </div>
+              <input id="slSharpen" type="range" min="0" max="100" value="45" oninput="syncSliderLabels()" class="w-full" />
+            </div>
+
+            <!-- Kontras -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Kontras</span>
+                <span id="valContrast" class="text-sky-400 font-semibold">110%</span>
+              </div>
+              <input id="slContrast" type="range" min="80" max="150" value="110" oninput="syncSliderLabels()" class="w-full" />
+            </div>
+
+            <!-- Kecerahan -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Kecerahan</span>
+                <span id="valBrightness" class="text-sky-400 font-semibold">103%</span>
+              </div>
+              <input id="slBrightness" type="range" min="80" max="140" value="103" oninput="syncSliderLabels()" class="w-full" />
+            </div>
+
+            <!-- Saturasi -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Saturasi Warna</span>
+                <span id="valSaturation" class="text-sky-400 font-semibold">108%</span>
+              </div>
+              <input id="slSaturation" type="range" min="60" max="160" value="108" oninput="syncSliderLabels()" class="w-full" />
+            </div>
+
+            <!-- Denoise Halus -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Denoise Halus</span>
+                <span id="valDenoise" class="text-sky-400 font-semibold">20%</span>
+              </div>
+              <input id="slDenoise" type="range" min="0" max="80" value="20" oninput="syncSliderLabels()" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Tombol Proses Utama -->
+          <button
+            id="processBtn"
+            onclick="processUpscale()"
+            disabled
+            class="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-sm font-bold bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98] text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-sky-500/20"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span id="processBtnLabel">Proses HD 4K</span>
+          </button>
+        </section>
+      </aside>
+
+      <!-- Area Viewer Kanan -->
+      <main class="lg:col-span-8 flex flex-col gap-4">
+
+        <!-- Info Resolusi Sebelum vs Sesudah -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl px-3.5 py-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Asli (Before)</div>
+            <div id="infoBefore" class="text-xs sm:text-sm font-bold text-slate-200 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl px-3.5 py-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Hasil (After)</div>
+            <div id="infoAfter" class="text-xs sm:text-sm font-bold text-sky-400 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl px-3.5 py-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Skala Aktif</div>
+            <div id="infoScale" class="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5">Target 4K</div>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl px-3.5 py-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Zoom Viewer</div>
+            <div id="infoZoom" class="text-xs sm:text-sm font-bold text-amber-300 mt-0.5">100%</div>
+          </div>
+        </div>
+
+        <!-- Kotak Viewer Before/After + Zoom/Pan -->
+        <section class="relative w-full h-[380px] sm:h-[460px] md:h-[520px] bg-slate-950 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
+
+          <!-- Overlay Loading -->
+          <div id="loadingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-40 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <div class="w-11 h-11 rounded-full border-4 border-slate-700 border-t-sky-400 spinner"></div>
+            <div>
+              <p class="text-sm sm:text-base font-bold text-white">Memproses Upscaling HD 4K...</p>
+              <p id="loadingStep" class="text-xs text-slate-400 mt-1">Menyiapkan canvas multi-pass...</p>
+            </div>
+          </div>
+
+          <!-- Placeholder Kosong -->
+          <div id="viewerPlaceholder" class="text-center p-6 max-w-sm">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-900 border border-slate-700/80 flex items-center justify-center">
+              <svg class="w-8 h-8 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.25 5.25a7.5 7.5 0 0011.4 11.4z" />
+              </svg>
+            </div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-200 mb-1">Pratinjau Before / After</h3>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
+              Unggah foto dari galeri, lalu tekan <strong class="text-sky-400">Proses HD 4K</strong> untuk membandingkan detail sebelum dan sesudah serta memeriksa ketajaman dengan Zoom hingga 400%.
+            </p>
+          </div>
+
+          <!-- Viewport Interaktif (Zoom & Pan) -->
+          <div id="viewport" class="hidden relative w-full h-full overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing select-none">
+            <div id="transformLayer" class="relative flex items-center justify-center origin-center transition-transform duration-75 ease-out will-change-transform">
+              <!-- Gambar Hasil (After) sebagai dasar -->
+              <img id="imgAfter" alt="Foto Setelah HD" class="block max-w-full max-h-[500px] w-auto h-auto pointer-events-none select-none" draggable="false" />
+
+              <!-- Layer Gambar Asli (Before) dengan clip-path sesuai slider -->
+              <div id="beforeClip" class="absolute inset-0 overflow-hidden pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+                <img id="imgBefore" alt="Foto Sebelum HD" class="w-full h-full object-contain pointer-events-none select-none" draggable="false" />
+              </div>
+
+              <!-- Garis & Pegangan Slider Before/After -->
+              <div
+                id="baDivider"
+                class="ba-handle absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_12px_rgba(0,0,0,0.85)] z-20 cursor-ew-resize"
+                style="left: 50%;"
+              >
+                <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-white text-slate-950 shadow-xl border-2 border-sky-500 flex items-center justify-center font-bold text-xs">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Label Sebelum / Sesudah -->
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/70 text-slate-200 border border-white/15 pointer-events-none z-10">
+                BEFORE
+              </span>
+              <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-500/90 text-slate-950 pointer-events-none z-10">
+                AFTER HD
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Toolbar Zoom, Pan & Unduh -->
+        <section class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5 sm:p-4 shadow-lg backdrop-blur-md flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3">
+          <!-- Kontrol Zoom -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400 mr-1">Zoom:</span>
+            <button onclick="setZoom(1)" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-200 transition">100%</button>
+            <button onclick="setZoom(2)" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-200 transition">200%</button>
+            <button onclick="setZoom(3)" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-200 transition">300%</button>
+            <button onclick="setZoom(4)" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-200 transition">400%</button>
+            <button onclick="resetPanZoom()" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-sky-400 transition">Reset Posisi</button>
+          </div>
+
+          <!-- Tombol Unduh & Bagikan -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="downloadBtn"
+              onclick="downloadResult()"
+              disabled
+              class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-md shadow-emerald-500/20"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              <span>Unduh Hasil (PNG)</span>
+            </button>
+
+            <button
+              id="shareBtn"
+              onclick="shareResult()"
+              disabled
+              class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12s-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+              <span>Bagikan / Simpan</span>
+            </button>
+          </div>
+        </section>
+
+        <p class="text-[11px] text-slate-400 text-center leading-relaxed px-2">
+          💡 Catatan: Pemrosesan dilakukan 100% lokal di perangkat Anda (tanpa upload ke server) menggunakan <em>multi-pass upscaling</em>, <em>unsharp mask</em>, dan peningkatan kontras/warna agar hasil tajam dan privasi tetap aman.
+        </p>
+      </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-2 pt-4 pb-2 border-t border-slate-800/80 text-center text-xs text-slate-500">
+      &copy; 2026 HD &amp; 4K Photo Upscaler &mdash; <span class="text-slate-300 font-medium">by Noval Azkia</span>
+    </footer>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs sm:text-sm font-medium shadow-2xl whitespace-nowrap max-w-[92vw] overflow-hidden text-ellipsis toast-anim"></div>
+
+  <script>
+    // Elemen DOM
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileMeta = document.getElementById('fileMeta');
+    const fileNameEl = document.getElementById('fileName');
+    const resBadge = document.getElementById('resBadge');
+    const processBtn = document.getElementById('processBtn');
+    const processBtnLabel = document.getElementById('processBtnLabel');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const loadingStep = document.getElementById('loadingStep');
+    const viewerPlaceholder = document.getElementById('viewerPlaceholder');
+    const viewport = document.getElementById('viewport');
+    const transformLayer = document.getElementById('transformLayer');
+    const imgBefore = document.getElementById('imgBefore');
+    const imgAfter = document.getElementById('imgAfter');
+    const beforeClip = document.getElementById('beforeClip');
+    const baDivider = document.getElementById('baDivider');
+    const infoBefore = document.getElementById('infoBefore');
+    const infoAfter = document.getElementById('infoAfter');
+    const infoScale = document.getElementById('infoScale');
+    const infoZoom = document.getElementById('infoZoom');
+    const toastEl = document.getElementById('toast');
+
+    // Slider manual
+    const slSharpen = document.getElementById('slSharpen');
+    const slContrast = document.getElementById('slContrast');
+    const slBrightness = document.getElementById('slBrightness');
+    const slSaturation = document.getElementById('slSaturation');
+    const slDenoise = document.getElementById('slDenoise');
+
+    // State Aplikasi
+    let originalImage = null;
+    let originalUrl = null;
+    let originalFileName = 'foto';
+    let resultBlob = null;
+    let resultUrl = null;
+    let currentScaleMode = '4k';
+    let toastTimer = null;
+
+    // State Zoom & Pan
+    let zoomLevel = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let panStartX = 0;
+    let panStartY = 0;
+
+    // State Before/After Slider
+    let sliderPercent = 50;
+    let isDraggingDivider = false;
+
+    // Preset nilai
+    const PRESETS = {
+      realistic: { sharpen: 45, contrast: 110, brightness: 103, saturation: 108, denoise: 20 },
+      portrait:  { sharpen: 25, contrast: 104, brightness: 107, saturation: 102, denoise: 45 },
+      sharp:     { sharpen: 80, contrast: 118, brightness: 102, saturation: 112, denoise: 10 }
+    };
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
+    }
+
+    function syncSliderLabels() {
+      document.getElementById('valSharpen').textContent = slSharpen.value + '%';
+      document.getElementById('valContrast').textContent = slContrast.value + '%';
+      document.getElementById('valBrightness').textContent = slBrightness.value + '%';
+      document.getElementById('valSaturation').textContent = slSaturation.value + '%';
+      document.getElementById('valDenoise').textContent = slDenoise.value + '%';
+    }
+
+    function applyPreset(name) {
+      const p = PRESETS[name];
+      if (!p) return;
+      slSharpen.value = p.sharpen;
+      slContrast.value = p.contrast;
+      slBrightness.value = p.brightness;
+      slSaturation.value = p.saturation;
+      slDenoise.value = p.denoise;
+      syncSliderLabels();
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === name;
+        btn.className = active
+          ? 'preset-btn px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-sky-500 border border-sky-400 text-slate-950 transition'
+          : 'preset-btn px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition';
+      });
+    }
+
+    function selectScale(mode) {
+      currentScaleMode = mode;
+      const labelMap = { '2x': '2x HD', '4x': '4x Ultra HD', '4k': 'Target 4K' };
+      infoScale.textContent = labelMap[mode] || 'Target 4K';
+
+      document.querySelectorAll('.scale-btn').forEach(btn => {
+        const active = btn.dataset.scale === mode;
+        btn.className = active
+          ? 'scale-btn px-2 py-2.5 rounded-xl text-xs font-semibold bg-sky-500 border border-sky-400 text-slate-950 shadow-sm transition'
+          : 'scale-btn px-2 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-600/80 text-slate-200 hover:bg-slate-700 transition';
+      });
+    }
+
+    // Penanganan Drag & Drop
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.add('border-sky-400', 'bg-sky-500/10');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.remove('border-sky-400', 'bg-sky-500/10');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleFile(file);
+      fileInput.value = '';
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast('Harap pilih file gambar (JPG, PNG, atau WebP).');
+        return;
+      }
+
+      if (originalUrl) URL.revokeObjectURL(originalUrl);
+      if (resultUrl) {
+        URL.revokeObjectURL(resultUrl);
+        resultUrl = null;
+        resultBlob = null;
+      }
+
+      originalFileName = file.name.replace(/\.[^.]+$/, '') || 'foto';
+      originalUrl = URL.createObjectURL(file);
+
+      const img = new Image();
+      img.onload = () => {
+        originalImage = img;
+        fileNameEl.textContent = file.name;
+        fileMeta.classList.remove('hidden');
+
+        infoBefore.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+        infoAfter.textContent = 'Siap diproses';
+        resBadge.innerHTML = `<span class="text-sky-400">${img.naturalWidth} × ${img.naturalHeight} px</span>`;
+
+        imgBefore.src = originalUrl;
+        imgAfter.src = originalUrl;
+
+        viewerPlaceholder.classList.add('hidden');
+        viewport.classList.remove('hidden');
+        processBtn.disabled = false;
+        downloadBtn.disabled = true;
+        shareBtn.disabled = true;
+
+        setBeforeAfterSplit(50);
+        resetPanZoom();
+        showToast('Foto dimuat! Klik "Proses HD 4K" untuk meningkatkan kualitas.');
+      };
+      img.onerror = () => showToast('Gagal membaca file gambar.');
+      img.src = originalUrl;
+    }
+
+    function resetAll() {
+      if (originalUrl) URL.revokeObjectURL(originalUrl);
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      originalImage = null;
+      originalUrl = null;
+      resultBlob = null;
+      resultUrl = null;
+      fileMeta.classList.add('hidden');
+      viewerPlaceholder.classList.remove('hidden');
+      viewport.classList.add('hidden');
+      processBtn.disabled = true;
+      downloadBtn.disabled = true;
+      shareBtn.disabled = true;
+      infoBefore.textContent = '-';
+      infoAfter.textContent = '-';
+      resBadge.innerHTML = '<span>Belum ada foto</span>';
+    }
+
+    // Hitung ukuran target aman agar tidak membuat memori browser crash
+    function computeTargetSize(srcW, srcH, mode) {
+      const MAX_DIM = 3840;
+      let targetW = srcW;
+      let targetH = srcH;
+
+      if (mode === '2x') {
+        targetW = srcW * 2;
+        targetH = srcH * 2;
+      } else if (mode === '4x') {
+        targetW = srcW * 4;
+        targetH = srcH * 4;
+      } else {
+        const longest = Math.max(srcW, srcH);
+        const factor = MAX_DIM / longest;
+        targetW = Math.round(srcW * factor);
+        targetH = Math.round(srcH * factor);
+      }
+
+      const maxSide = Math.max(targetW, targetH);
+      if (maxSide > MAX_DIM) {
+        const clamp = MAX_DIM / maxSide;
+        targetW = Math.round(targetW * clamp);
+        targetH = Math.round(targetH * clamp);
+      }
+
+      return { width: Math.max(1, targetW), height: Math.max(1, targetH) };
+    }
+
+    // Multi-pass upscaling untuk hasil yang lebih halus & minim aliasing
+    function multiPassUpscale(img, targetW, targetH) {
+      let curW = img.naturalWidth;
+      let curH = img.naturalHeight;
+
+      let workCanvas = document.createElement('canvas');
+      workCanvas.width = curW;
+      workCanvas.height = curH;
+      let workCtx = workCanvas.getContext('2d');
+      workCtx.imageSmoothingEnabled = true;
+      workCtx.imageSmoothingQuality = 'high';
+      workCtx.drawImage(img, 0, 0, curW, curH);
+
+      while (curW < targetW || curH < targetH) {
+        const nextW = Math.min(targetW, Math.round(curW * 1.5));
+        const nextH = Math.min(targetH, Math.round(curH * 1.5));
+
+        const stepCanvas = document.createElement('canvas');
+        stepCanvas.width = nextW;
+        stepCanvas.height = nextH;
+        const stepCtx = stepCanvas.getContext('2d');
+        stepCtx.imageSmoothingEnabled = true;
+        stepCtx.imageSmoothingQuality = 'high';
+        stepCtx.drawImage(workCanvas, 0, 0, curW, curH, 0, 0, nextW, nextH);
+
+        workCanvas = stepCanvas;
+        curW = nextW;
+        curH = nextH;
+
+        if (curW === targetW && curH === targetH) break;
+      }
+
+      return workCanvas;
+    }
+
+    // Unsharp Mask (Konvolusi 3x3) untuk mempertajam tepi & detail realistis
+    function applyUnsharpMask(ctx, width, height, amount) {
+      if (amount <= 0) return;
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const src = imgData.data;
+      const out = new Uint8ClampedArray(src.length);
+
+      const mix = Math.min(1.4, amount * 1.15);
+      // Kernel sharpen 3x3 yang seimbang
+      const kCenter = 1 + 4 * mix;
+      const kEdge = -mix;
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          if (y === 0 || y === height - 1 || x === 0 || x === width - 1) {
+            out[i] = src[i];
+            out[i + 1] = src[i + 1];
+            out[i + 2] = src[i + 2];
+            out[i + 3] = src[i + 3];
+            continue;
+          }
+
+          const up = i - width * 4;
+          const down = i + width * 4;
+          const left = i - 4;
+          const right = i + 4;
+
+          for (let c = 0; c < 3; c++) {
+            const val =
+              src[i + c] * kCenter +
+              (src[up + c] + src[down + c] + src[left + c] + src[right + c]) * kEdge;
+            out[i + c] = val < 0 ? 0 : val > 255 ? 255 : val;
+          }
+          out[i + 3] = src[i + 3];
+        }
+      }
+
+      imgData.data.set(out);
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Proses Utama HD 4K
+    async function processUpscale() {
+      if (!originalImage) return;
+
+      processBtn.disabled = true;
+      processBtnLabel.textContent = 'Memproses...';
+      loadingOverlay.classList.remove('hidden');
+      loadingStep.textContent = 'Menghitung resolusi & melakukan multi-pass upscaling...';
+
+      // Beri jeda satu frame agar UI loading tampil mulus
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+
+      try {
+        const srcW = originalImage.naturalWidth;
+        const srcH = originalImage.naturalHeight;
+        const { width: targetW, height: targetH } = computeTargetSize(srcW, srcH, currentScaleMode);
+
+        // 1. Multi-pass Upscale
+        const upscaledCanvas = multiPassUpscale(originalImage, targetW, targetH);
+
+        // 2. Terapkan Denoise Halus + Filter Warna (Kontras, Kecerahan, Saturasi)
+        loadingStep.textContent = 'Meningkatkan warna, kontras, & denoise halus...';
+        await new Promise(r => setTimeout(r, 20));
+
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = targetW;
+        finalCanvas.height = targetH;
+        const finalCtx = finalCanvas.getContext('2d');
+
+        const denoisePx = (parseFloat(slDenoise.value) / 100) * 1.1;
+        const contrast = parseFloat(slContrast.value) / 100;
+        const brightness = parseFloat(slBrightness.value) / 100;
+        const saturation = parseFloat(slSaturation.value) / 100;
+
+        finalCtx.filter = `contrast(${contrast}) brightness(${brightness}) saturate(${saturation})${denoisePx > 0.05 ? ` blur(${denoisePx.toFixed(2)}px)` : ''}`;
+        finalCtx.drawImage(upscaledCanvas, 0, 0);
+        finalCtx.filter = 'none';
+
+        // 3. Terapkan Unsharp Mask (Ketajaman)
+        const sharpenAmount = parseFloat(slSharpen.value) / 100;
+        if (sharpenAmount > 0) {
+          loadingStep.textContent = 'Menajamkan detail (Unsharp Mask)...';
+          await new Promise(r => setTimeout(r, 20));
+          applyUnsharpMask(finalCtx, targetW, targetH, sharpenAmount);
+        }
+
+        // 4. Konversi ke Blob PNG kualitas penuh
+        loadingStep.textContent = 'Menyusun file PNG kualitas penuh...';
+        const blob = await new Promise((resolve, reject) => {
+          finalCanvas.toBlob(b => (b ? resolve(b) : reject(new Error('Gagal membuat PNG'))), 'image/png');
+        });
+
+        if (resultUrl) URL.revokeObjectURL(resultUrl);
+        resultBlob = blob;
+        resultUrl = URL.createObjectURL(blob);
+
+        imgAfter.src = resultUrl;
+        infoAfter.textContent = `${targetW} × ${targetH} px`;
+        resBadge.innerHTML = `<span class="text-slate-300">${srcW}×${srcH}</span> <span class="text-sky-400">→ ${targetW}×${targetH} px</span>`;
+
+        downloadBtn.disabled = false;
+        shareBtn.disabled = false;
+        showToast(`Selesai! Resolusi ditingkatkan ke ${targetW} × ${targetH} px.`);
+      } catch (err) {
+        showToast('Gagal memproses foto: ' + (err && err.message ? err.message : 'Memori tidak cukup'));
+      } finally {
+        loadingOverlay.classList.add('hidden');
+        processBtn.disabled = false;
+        processBtnLabel.textContent = 'Proses HD 4K';
+      }
+    }
+
+    // Before / After Slider
+    function setBeforeAfterSplit(percent) {
+      sliderPercent = Math.max(0, Math.min(100, percent));
+      baDivider.style.left = `${sliderPercent}%`;
+      beforeClip.style.clipPath = `inset(0 ${100 - sliderPercent}% 0 0)`;
+    }
+
+    baDivider.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      isDraggingDivider = true;
+      baDivider.setPointerCapture(e.pointerId);
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (isDraggingDivider) {
+        const rect = transformLayer.getBoundingClientRect();
+        if (rect.width > 0) {
+          const pct = ((e.clientX - rect.left) / rect.width) * 100;
+          setBeforeAfterSplit(pct);
+        }
+        return;
+      }
+
+      if (isPanning && zoomLevel > 1) {
+        panX = e.clientX - panStartX;
+        panY = e.clientY - panStartY;
+        applyTransform();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      isDraggingDivider = false;
+      isPanning = false;
+    });
+
+    // Zoom & Pan
+    function applyTransform() {
+      transformLayer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+      infoZoom.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function setZoom(level) {
+      zoomLevel = Math.max(1, Math.min(4, level));
+      if (zoomLevel === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyTransform();
+    }
+
+    function resetPanZoom() {
+      zoomLevel = 1;
+      panX = 0;
+      panY = 0;
+      applyTransform();
+    }
+
+    viewport.addEventListener('pointerdown', e => {
+      if (zoomLevel <= 1 || isDraggingDivider) return;
+      isPanning = true;
+      panStartX = e.clientX - panX;
+      panStartY = e.clientY - panY;
+    });
+
+    // Scroll mouse untuk zoom cepat di desktop
+    viewport.addEventListener('wheel', e => {
+      if (!originalImage) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.25 : -0.25;
+      setZoom(zoomLevel + delta);
+    }, { passive: false });
+
+    // Unduh hasil PNG
+    function downloadResult() {
+      if (!resultBlob) return;
+      const url = URL.createObjectURL(resultBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${originalFileName}-HD-4K.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Mengunduh hasil foto PNG kualitas penuh...');
+    }
+
+    // Bagikan / Simpan via Web Share API
+    async function shareResult() {
+      if (!resultBlob) return;
+      try {
+        const file = new File([resultBlob], `${originalFileName}-HD-4K.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Foto HD 4K',
+            text: 'Hasil peningkatan resolusi HD & 4K'
+          });
+          showToast('Menu bagikan dibuka. Pilih Simpan ke Galeri!');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      downloadResult();
+      showToast('Perangkat tidak mendukung Share. File otomatis diunduh.');
+    }
+
+    // Inisialisasi awal
+    syncSliderLabels();
+  </script>
+</body>
+</html>
